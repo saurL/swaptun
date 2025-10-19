@@ -3,7 +3,7 @@ import Music from "@/models/music"
 // Frontend Playlist structure (simplified)
 export default interface Playlist {
   playlist: {
-  id: string;
+  id: number;
   user_id: string;
   name: string;
   description: string | null;
@@ -11,6 +11,7 @@ export default interface Playlist {
   origin_id: string;
   created_on: string;
   updated_on: string;
+  image_url: string | null;
   }
 
   musics: Music[];
@@ -39,6 +40,7 @@ export function adaptPlaylistResponse(response: GetPlaylistResponse): Playlist[]
     origin_id: item.playlist.origin_id,
     created_on: item.playlist.created_on,
     updated_on: item.playlist.updated_on,
+    image_url: item.playlist.image_url,
     },
     musics: item.musics || [],
   }));
@@ -64,6 +66,7 @@ export interface SharedPlaylist {
   shared_by: SharedBy;
   shared_at: Date; // ISO 8601 UTC datetime
   viewed?: boolean; // Local state, not from backend
+  image_url: string; // URL to access the shared playlist
 }
 
 export interface SharedPlaylistsResponse {
@@ -77,6 +80,7 @@ export interface SharedPlaylistResponse {
 
 // Adapter function to convert shared playlist API format to frontend format
 export function adaptSharedPlaylist(apiPlaylist: SharedPlaylistAPI): SharedPlaylist {
+
   return {
     id: apiPlaylist.id,
     playlist: {
@@ -88,11 +92,14 @@ export function adaptSharedPlaylist(apiPlaylist: SharedPlaylistAPI): SharedPlayl
       origin: apiPlaylist.playlist.playlist.origin,
       origin_id: apiPlaylist.playlist.playlist.origin_id,
       created_on: apiPlaylist.playlist.playlist.created_on,
-      updated_on: apiPlaylist.playlist.playlist.updated_on,},
-      musics: apiPlaylist.playlist.musics || [],
+      updated_on: apiPlaylist.playlist.playlist.updated_on,
+      image_url: apiPlaylist.playlist.playlist.image_url,
     },
-    shared_by: apiPlaylist.shared_by,
-    shared_at: new Date(apiPlaylist.shared_at),
-    viewed: false,
-  };
+    musics: apiPlaylist.playlist.musics || [],
+    image_url: apiPlaylist.playlist.playlist.image_url,
+  },
+  shared_by: apiPlaylist.shared_by,
+  shared_at: new Date(apiPlaylist.shared_at),
+  viewed: false,
+};
 }

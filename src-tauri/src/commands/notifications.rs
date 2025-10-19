@@ -10,9 +10,30 @@ use crate::{app::App, models::Notification};
 /// Handle notification data by emitting appropriate events
 pub fn handle_notification_data(app: &AppHandle, data: Notification) {
     info!("Handling notification data: {:?}", data);
+
+    // Handle shared playlist notifications
     if let Some(shared_playlist_notification) = data.shared_notification {
         if let Err(e) = app.emit("playlist_shared", shared_playlist_notification.clone()) {
             error!("Failed to emit playlist_shared event: {}", e);
+        }
+    }
+
+    // Handle silent playlist sync notifications
+    if data.notification_type == "playlist_sync" {
+        if let (Some(playlist_id), Some(origin)) = (data.playlist_id, data.origin) {
+            info!("Received playlist_sync notification - ID: {}, Origin: {}", playlist_id, origin);
+
+            // Create a payload with playlist_id and origin
+            let sync_payload = serde_json::json!({
+                "playlist_id": playlist_id,
+                "origin": origin
+            });
+
+            if let Err(e) = app.emit("playlist_sync", sync_payload) {
+                error!("Failed to emit playlist_sync event: {}", e);
+            }
+        } else {
+            error!("playlist_sync notification missing required fields (playlist_id or origin)");
         }
     }
 }

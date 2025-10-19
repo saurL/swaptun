@@ -249,4 +249,52 @@ impl BackendClient {
         let mut temp_token = self.next_request_token.lock().await;
         *temp_token = Some(token);
     }
+
+    /// Download image from external URL (Spotify, Apple Music, etc.)
+    pub async fn download_image(&self, url: &str) -> AppResult<(Vec<u8>, String)> {
+        info!("Downloading image from: {}", url);
+
+        let response = self
+            .client
+            .get(url)
+            .header("User-Agent", "Swaptun/1.0")
+            .send()
+            .await
+            .map_err(|e| {
+                error!("Request failed for {}: {}", url, e);
+                AppError::Network(format!("Failed to download image: {}", e))
+            })?;
+
+        let status = response.status();
+        info!("Image download response status: {}", status);
+
+        if !status.is_success() {
+            error!("HTTP error {} downloading image from: {}", status, url);
+            return Err(AppError::Network(format!(
+                "HTTP error {}: Failed to download image",
+                status
+            )));
+        }
+
+        let content_type = response
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("image/jpeg")
+            .to_string();
+
+        info!("Image content-type: {}", content_type);
+
+        let bytes = response
+            .bytes()
+            .await
+            .map_err(|e| {
+                error!("Failed to read bytes for {}: {}", url, e);
+                AppError::Network(format!("Failed to read image data: {}", e))
+            })?;
+
+        info!("Image downloaded successfully: {} bytes, type: {}", bytes.len(), content_type);
+
+        Ok((bytes.to_vec(), content_type))
+    }
 }

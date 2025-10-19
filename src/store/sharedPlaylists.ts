@@ -30,7 +30,7 @@ export const useSharedPlaylistsStore = defineStore('sharedPlaylists', {
 
       try {
         const response = await invoke<SharedPlaylistsResponse>('get_shared_playlists');
-
+        console.log("Fetched shared playlists response:", JSON.stringify(response));
         // Create a map of existing playlists to preserve local state (viewed status)
         const existingPlaylistsMap = new Map(
           this.playlists.map(p => [p.id, p])

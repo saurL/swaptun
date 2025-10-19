@@ -1,6 +1,8 @@
 <template>
   <section class="space-y-4">
-    <LoadingSpinner v-if="loading" size="lg" container-class="py-12" />
+    <PlaylistGrid v-if="loading">
+      <PlaylistCardSkeleton v-for="i in 9" :key="i" />
+    </PlaylistGrid>
 
     <div
       v-else-if="error"
@@ -45,7 +47,7 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
-import LoadingSpinner from "@/components/common/LoadingSpinner.vue";
+import PlaylistCardSkeleton from "@/components/skeletons/PlaylistCardSkeleton.vue";
 import PlaylistGrid from "./PlaylistGrid.vue";
 import PlaylistCard from "./PlaylistCard.vue";
 import type Playlist from "@/models/playlist";

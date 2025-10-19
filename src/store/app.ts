@@ -44,6 +44,12 @@ export const useAppStore = defineStore('app', {
       this.playlistSendSuccess = success;
     },
   },
+  getters: {
+    // Global loading state: true if ANY platform is loading
+    isLoadingPlaylists: (state): boolean => {
+      return state.isLoadingSpotify || state.isLoadingApple || state.isLoadingYouTube || state.isLoadingDeezer;
+    },
+  },
   tauri: {
     saveOnChange: true,
   },

@@ -9,6 +9,12 @@ pub struct SharedNotificationData {
     pub shared_by_username: String,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PlaylistSyncData {
+    pub playlist_id: String, // ID de la playlist (en string car FCM envoie en string)
+    pub origin: String,      // "Spotify" | "AppleMusic" | "YoutubeMusic"
+}
+
 fn deserialize_shared_notification<'de, D>(
     deserializer: D,
 ) -> Result<Option<SharedNotificationData>, D::Error>
@@ -51,10 +57,16 @@ pub struct Notification {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub route: Option<String>,
     #[serde(
+        default,
         skip_serializing_if = "Option::is_none",
         deserialize_with = "deserialize_shared_notification"
     )]
     pub shared_notification: Option<SharedNotificationData>,
+    // Silent notification fields for playlist sync
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub playlist_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
 }
 
 impl Notification {

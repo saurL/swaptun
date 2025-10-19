@@ -79,4 +79,12 @@ impl PlaylistService {
         let url = format!("{}/{}/musics", self.base_url, playlist_id);
         self.backend_client.get(&url).await
     }
+
+    pub async fn get_playlist_details(
+        &self,
+        playlist_id: i32,
+    ) -> AppResult<swaptun_backend::Playlist> {
+        let url = format!("{}/{}/details", self.base_url, playlist_id);
+        self.backend_client.get(&url).await
+    }
 }

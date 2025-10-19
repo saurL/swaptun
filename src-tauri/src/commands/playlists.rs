@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::app::App;
 
-use log::error;
+use log::{error, info};
 use swaptun_backend::GetPlaylistMusicsResponse;
 use swaptun_backend::GetPlaylistResponse;
 use swaptun_backend::SendPlaylistRequest;
@@ -44,7 +44,10 @@ pub async fn get_shared_playlists(
     app: State<'_, Arc<App>>,
 ) -> Result<SharedPlaylistsResponse, String> {
     match app.get_shared_playlists().await {
-        Ok(response) => Ok(response),
+        Ok(response) => {
+            info!("Fetched shared playlists successfully : {:?}", response);
+            Ok(response)
+        }
         Err(e) => {
             error!("Failed to get shared playlists: {}", e);
             Err(e.to_string())
@@ -81,6 +84,20 @@ pub async fn get_playlist_musics(
         Ok(response) => Ok(response),
         Err(e) => {
             error!("Failed to get playlist musics: {}", e);
+            Err(e.to_string())
+        }
+    }
+}
+
+#[command]
+pub async fn get_playlist_details(
+    app: State<'_, Arc<App>>,
+    playlist_id: i32,
+) -> Result<swaptun_backend::Playlist, String> {
+    match app.get_playlist_details(playlist_id).await {
+        Ok(response) => Ok(response),
+        Err(e) => {
+            error!("Failed to get playlist details: {}", e);
             Err(e.to_string())
         }
     }

@@ -129,7 +129,9 @@ fn finish_setup(builder: Builder<Wry>) {
             get_shared_playlists,
             mark_shared_playlist_viewed,
             get_playlist_musics,
-            open_external_app
+            get_playlist_details,
+            open_external_app,
+            download_image
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

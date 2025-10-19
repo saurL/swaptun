@@ -9,7 +9,15 @@
     </div>
 
     <!-- Affichage conditionnel : bouton + OU playlists + autres sections -->
-    <div v-else-if="hasPlaylists">
+    <div v-else-if="hasPlaylists" ref="containerRef" class="relative">
+      <!-- Pull to Refresh Indicator -->
+      <PullToRefreshIndicator
+        :pull-distance="pullDistance"
+        :is-refreshing="isRefreshing"
+        :threshold="40"
+        :hide-on-refresh="true"
+      />
+
       <!-- Barre de recherche -->
       <div class="mb-4">
         <SearchInput
@@ -113,10 +121,12 @@ import { useAppStore } from "@/store/app";
 import { usePlatformConnect } from "@/composables/usePlatformConnect";
 import { usePlaylistManagement } from "@/composables/usePlaylistManagement";
 import { useFuzzySearch } from "@/composables/useFuzzySearch";
+import { usePullToRefresh } from "@/composables/usePullToRefresh";
 import SearchInput from "@/components/common/SearchInput.vue";
 import LoadingSpinner from "@/components/common/LoadingSpinner.vue";
 import PlatformSelector from "@/components/platforms/PlatformSelector.vue";
 import PlaylistSection from "@/components/playlists/PlaylistSection.vue";
+import PullToRefreshIndicator from "@/components/common/PullToRefreshIndicator.vue";
 import type Playlist from "@/models/playlist";
 import { PLATFORMS } from "@/utils/constants";
 import type { Platform } from "@/composables/usePlatformConnect";
@@ -127,10 +137,20 @@ const userStore = useUserStore();
 const appStore = useAppStore();
 
 const { connectToPlatform } = usePlatformConnect();
-const { spotifyError, youtubeError, appleError } = usePlaylistManagement();
+const { spotifyError, youtubeError, appleError, fetchAllPlaylists } =
+  usePlaylistManagement();
 
 const searchQuery = ref("");
 const activeFilters = ref<string[]>([]);
+
+// Pull to refresh functionality
+const { containerRef, isRefreshing, pullDistance } = usePullToRefresh({
+  threshold: 40,
+  onRefresh: async () => {
+    // Refresh all playlists
+    await fetchAllPlaylists();
+  },
+});
 
 // Utilisation de la recherche floue pour chaque plateforme
 const spotifyPlaylists = computed(() => userStore.spotifyPlaylists);
@@ -246,12 +266,42 @@ const handlePlatformConnect = async (platformId: string) => {
 
   try {
     platform.loading = true;
+
+    // Set loading state in appStore to show skeletons
+    switch (platformId) {
+      case "spotify":
+        appStore.setLoading("spotify", true);
+        break;
+      case "appleMusic":
+        appStore.setLoading("apple", true);
+        break;
+      case "youtube":
+        appStore.setLoading("youtube", true);
+        break;
+    }
+
     await connectToPlatform(platformId as Platform);
     platform.connected = true;
   } catch (error) {
     console.error(`Error connecting to ${platformId}:`, error);
   } finally {
     platform.loading = false;
+
+    // Loading will be cleared by the fetch functions in usePlaylistManagement
+    // or we can clear it here if connection fails
+    if (!platform.connected) {
+      switch (platformId) {
+        case "spotify":
+          appStore.setLoading("spotify", false);
+          break;
+        case "appleMusic":
+          appStore.setLoading("apple", false);
+          break;
+        case "youtube":
+          appStore.setLoading("youtube", false);
+          break;
+      }
+    }
   }
 };
 

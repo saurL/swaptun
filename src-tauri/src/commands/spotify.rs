@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
+use crate::app::App;
 use log::info;
 use swaptun_backend::GetPlaylistResponse;
+use tauri::Emitter;
 use tauri::{command, State};
 use tauri_plugin_custom_tabs_manager::{CustomTabsManagerExt, OpenCustomTabSimpleRequest};
-
-use crate::app::App;
 
 #[command]
 pub async fn get_autorization_url_spotify(app: State<'_, Arc<App>>) -> Result<String, String> {
@@ -38,10 +38,30 @@ pub async fn test_spotify(app: State<'_, Arc<App>>) -> Result<(), String> {
 pub async fn get_playlists_spotify(
     app: State<'_, Arc<App>>,
 ) -> Result<GetPlaylistResponse, String> {
-    match app.get_playlists_spotify().await {
+    // Emit loading event before fetching
+    let _ = app.app_handle().emit(
+        "playlist_loading",
+        serde_json::json!({
+            "platform": "Spotify",
+            "loading": true
+        }),
+    );
+
+    let result = match app.get_playlists_spotify().await {
         Ok(response) => Ok(response),
         Err(e) => Err(e.to_string()),
-    }
+    };
+
+    // Emit loading complete event
+    let _ = app.app_handle().emit(
+        "playlist_loading",
+        serde_json::json!({
+            "platform": "Spotify",
+            "loading": false
+        }),
+    );
+
+    result
 }
 
 #[command]

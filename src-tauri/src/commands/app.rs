@@ -1,15 +1,16 @@
 use std::sync::Arc;
 
+use crate::app::App;
 use log::error;
 use swaptun_backend::{
     AddFriendRequest, GetUsersRequest, RemoveFriendRequest, SearchField, UserBean,
 };
+use tauri::http::StatusCode;
+use tauri::http::{Method, Request};
 use tauri::{command, AppHandle, State};
 use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_http::reqwest::Client;
 use tauri_plugin_opener::OpenerExt;
-
-use crate::app::App;
-
 #[command]
 pub async fn is_app_ready(app: State<'_, Arc<App>>) -> Result<bool, String> {
     app.is_app_ready().await
@@ -169,4 +170,33 @@ pub async fn open_external_app(
     }
 
     Ok(())
+}
+
+#[derive(serde::Serialize)]
+pub struct ImageDownloadResponse {
+    pub data: Vec<u8>,
+    pub content_type: String,
+}
+
+#[command]
+pub async fn download_image(app: State<'_, Arc<App>>, url: String) -> Result<ImageDownloadResponse, String> {
+    use log::info;
+
+    info!("download_image called for URL: {}", url);
+
+    let (data, content_type) = app
+        .backend_client()
+        .download_image(&url)
+        .await
+        .map_err(|e| {
+            error!("Failed to download image {}: {}", url, e);
+            format!("Failed to download image: {}", e)
+        })?;
+
+    info!("Image downloaded successfully: {} bytes, type: {}", data.len(), content_type);
+
+    Ok(ImageDownloadResponse {
+        data,
+        content_type,
+    })
 }

@@ -5,129 +5,59 @@
   <!-- Router View for Modal -->
   <router-view />
 
-  <!-- Loading State -->
-  <div v-if="loading" class="flex justify-center items-center py-20">
-    <LoadingSpinner />
-  </div>
-
   <!-- Empty State -->
   <div
-    v-else-if="sharedPlaylists.length === 0"
+    v-if="sharedPlaylists.length === 0"
     class="flex flex-col items-center justify-center py-20 px-4"
   >
     <div class="text-6xl mb-4">🎵</div>
-    <h2 class="text-xl font-semibold text-[#2E2E2E] mb-2">
+    <h2 class="text-xl font-semibold text-text-primary mb-2">
       No shared playlists yet
     </h2>
-    <p class="text-[#7D7D7D] text-center">
+    <p class="text-text-secondary text-center">
       When friends share playlists with you, they'll appear here
     </p>
   </div>
 
   <!-- Shared Playlists List -->
-  <div v-else class="flex-1 px-4 py-4 space-y-3">
-    <div
-      v-for="shared in sharedPlaylists"
-      :key="shared.id"
-      @click="togglePlaylist(shared)"
-      class="bg-[#FFF8F3] rounded-lg p-4 shadow-sm hover:shadow-md transition-all cursor-pointer relative"
-      :class="{ 'ring-2 ring-[#CB5520]': expandedPlaylistId === shared.id }"
-    >
-      <!-- New Badge -->
-      <div
-        v-if="!shared.viewed"
-        class="absolute top-2 right-2 bg-[#CB5520] text-white text-xs font-semibold px-2 py-1 rounded-full"
-      >
-        NEW
+  <div v-else ref="containerRef" class="relative">
+    <!-- Pull to Refresh Indicator -->
+    <PullToRefreshIndicator
+      :pull-distance="pullDistance"
+      :is-refreshing="isRefreshing"
+      :threshold="40"
+      :hide-on-refresh="true"
+    />
+
+    <!-- Search Bar -->
+    <div class="mb-4">
+      <SearchInput
+        v-model="searchQuery"
+        placeholder="Search shared playlists..."
+      />
+    </div>
+    <!-- Loading State -->
+
+    <!-- Filtered Playlists -->
+    <div class="flex-1 pb-4">
+      <div v-if="loading">
+        <PlaylistGrid>
+          <PlaylistCardSkeleton v-for="i in 9" :key="i" />
+        </PlaylistGrid>
       </div>
-
-      <div class="flex items-start gap-3">
-        <div
-          class="flex-shrink-0 w-12 h-12 bg-[#E87A3A] rounded-lg flex items-center justify-center text-white text-xl"
-        >
-          🎵
-        </div>
-        <div class="flex-1 min-w-0">
-          <h3 class="text-lg font-semibold text-[#2E2E2E] truncate">
-            {{ shared.playlist.playlist.name }}
-          </h3>
-          <p class="text-sm text-[#7D7D7D] mt-1">
-            Shared by
-            <span class="font-medium text-[#CB5520]">{{
-              shared.shared_by.username
-            }}</span>
-          </p>
-          <p class="text-xs text-[#7D7D7D] mt-1">
-            {{ formatDate(shared.shared_at.toString()) }}
-          </p>
-          <p class="text-xs text-[#7D7D7D] mt-1">
-            {{
-              shared.playlist.musics.length > 0
-                ? `${shared.playlist.musics.length} tracks`
-                : "No tracks"
-            }}x
-          </p>
-        </div>
-        ²
+      <div v-else-if="filteredPlaylists.length === 0" class="text-center py-8">
+        <p class="text-text-secondary">No playlists match your search</p>
       </div>
-
-      <!-- Musics list -->
-      <Transition
-        enter-active-class="transition-all duration-300 ease-out"
-        enter-from-class="max-h-0 opacity-0"
-        enter-to-class="max-h-[600px] opacity-100"
-        leave-active-class="transition-all duration-300 ease-in"
-        leave-from-class="max-h-[600px] opacity-100"
-        leave-to-class="max-h-0 opacity-0"
-      >
-        <div
-          v-if="
-            expandedPlaylistId === shared.id &&
-            shared.playlist.musics &&
-            shared.playlist.musics.length > 0
-          "
-          class="mt-4 pt-4 border-t border-[#F4C9A6]"
-        >
-          <div class="space-y-2 max-h-96 overflow-y-auto">
-            <div
-              v-for="(music, index) in shared.playlist.musics"
-              :key="index"
-              class="p-3 bg-[#FFFFFF] rounded-lg hover:bg-[#F4C9A6] transition-colors"
-            >
-              <p class="text-sm font-medium text-[#2E2E2E]">
-                {{ music.title }}
-              </p>
-              <p class="text-xs text-[#7D7D7D]">
-                {{ music.artist }} • {{ music.album }}
-              </p>
-              <p v-if="music.genre" class="text-xs text-[#7D7D7D] mt-1">
-                {{ music.genre }}
-              </p>
-            </div>
-          </div>
-        </div>
-      </Transition>
-
-      <!-- Actions -->
-      <div class="mt-3 flex gap-2">
-        <button
-          @click.stop="viewPlaylist(shared)"
-          class="flex-1 bg-[#E87A3A] hover:bg-[#FF985C] text-white font-semibold py-2 px-4 rounded-lg transition-colors"
-        >
-          View Playlist
-        </button>
-        <button
-          @click.stop="sendPlaylist(shared)"
-          :disabled="!hasConnectedPlatforms"
-          class="flex-1 bg-[#F4C9A6] hover:bg-[#E87A3A] hover:text-white text-[#CB5520] font-semibold py-2 px-4 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          :title="
-            hasConnectedPlatforms
-              ? 'Send to platform'
-              : 'Connect a platform first'
-          "
-        >
-          Send
-        </button>
+      <div v-else class="max-w-3xl mx-auto space-y-3">
+        <SharedPlaylistCard
+          v-for="shared in filteredPlaylists"
+          :key="shared.id"
+          :shared-playlist="shared"
+          :expanded-playlist-id="expandedPlaylistId"
+          :has-connected-platforms="hasConnectedPlatforms"
+          @send="handleSendPlaylist"
+          @expand="handleExpandPlaylist"
+        />
       </div>
     </div>
   </div>
@@ -140,9 +70,13 @@ import { storeToRefs } from "pinia";
 import { useSharedPlaylistsStore } from "@/store/sharedPlaylists";
 import type { SharedPlaylist } from "@/models/playlist";
 import { useSendPlaylist } from "@/composables/useSendPlaylist";
-import { formatRelativeTime, utcToLocal } from "@/utils/helpers";
-import LoadingSpinner from "@/components/common/LoadingSpinner.vue";
+import { usePullToRefresh } from "@/composables/usePullToRefresh";
+import PlaylistGrid from "@/components/playlists/PlaylistGrid.vue";
+import PlaylistCardSkeleton from "@/components/skeletons/PlaylistCardSkeleton.vue";
 import LoadingOverlay from "@/components/common/LoadingOverlay.vue";
+import SharedPlaylistCard from "@/components/playlists/SharedPlaylistCard.vue";
+import PullToRefreshIndicator from "@/components/common/PullToRefreshIndicator.vue";
+import SearchInput from "@/components/common/SearchInput.vue";
 
 const router = useRouter();
 const sharedPlaylistsStore = useSharedPlaylistsStore();
@@ -157,18 +91,44 @@ const {
 } = sendPlaylistComposable;
 
 const expandedPlaylistId = ref<number | null>(null);
+const searchQuery = ref("");
 
 // Use the sorted playlists from the store (unviewed first, then by date)
 const sharedPlaylists = computed(() => sharedPlaylistsStore.sortedPlaylists);
 
+// Filter playlists based on search query
+const filteredPlaylists = computed(() => {
+  if (!searchQuery.value.trim()) {
+    return sharedPlaylists.value;
+  }
+
+  const query = searchQuery.value.toLowerCase().trim();
+  return sharedPlaylists.value.filter((shared) => {
+    const playlistName = shared.playlist.playlist.name.toLowerCase();
+    const sharedByUsername = shared.shared_by.username.toLowerCase();
+    return playlistName.includes(query) || sharedByUsername.includes(query);
+  });
+});
+
+// Pull to refresh
+const { containerRef, pullDistance, isRefreshing } = usePullToRefresh({
+  threshold: 40,
+  onRefresh: async () => {
+    try {
+      await sharedPlaylistsStore.fetchSharedPlaylists(true);
+    } catch (error) {
+      console.error("Failed to refresh shared playlists:", error);
+    }
+  },
+});
+
 onMounted(async () => {
   // Fetch only if data is stale (respects cache timeout)
-  sharedPlaylistsStore
-    .fetchSharedPlaylists(false)
-    .then()
-    .catch((error) => {
-      console.error("Failed to fetch shared playlists:", error);
-    });
+  try {
+    await sharedPlaylistsStore.fetchSharedPlaylists(false);
+  } catch (error) {
+    console.error("Failed to fetch shared playlists:", error);
+  }
 });
 
 // Mark all as viewed when leaving the page
@@ -176,7 +136,23 @@ onUnmounted(() => {
   sharedPlaylistsStore.markAllAsViewed();
 });
 
-const togglePlaylist = async (shared: SharedPlaylist) => {
+const handleExpandPlaylist = async (playlistId: number | null) => {
+  if (playlistId !== null) {
+    // Find the shared playlist and mark as viewed
+    const shared = sharedPlaylists.value.find((s) => s.id === playlistId);
+    if (shared && !shared.viewed) {
+      try {
+        await sharedPlaylistsStore.markAsViewed(shared.id);
+      } catch (error) {
+        console.error("Failed to mark playlist as viewed:", error);
+      }
+    }
+  }
+
+  expandedPlaylistId.value = playlistId;
+};
+
+const handleSendPlaylist = async (shared: SharedPlaylist) => {
   // Mark as viewed if not already
   if (!shared.viewed) {
     try {
@@ -185,37 +161,6 @@ const togglePlaylist = async (shared: SharedPlaylist) => {
       console.error("Failed to mark playlist as viewed:", error);
     }
   }
-
-  const isCurrentlyExpanded = expandedPlaylistId.value === shared.id;
-
-  if (isCurrentlyExpanded) {
-    // Collapse
-    expandedPlaylistId.value = null;
-  } else {
-    // Expand (musics are already loaded in shared.playlist.musics)
-    expandedPlaylistId.value = shared.id;
-  }
-};
-
-const openPlaylist = async (shared: SharedPlaylist) => {
-  // Mark as viewed if not already
-  if (!shared.viewed) {
-    try {
-      await sharedPlaylistsStore.markAsViewed(shared.id);
-    } catch (error) {
-      console.error("Failed to mark playlist as viewed:", error);
-    }
-  }
-};
-
-const viewPlaylist = async (shared: SharedPlaylist) => {
-  await openPlaylist(shared);
-  // TODO: Navigate to playlist details page or open playlist modal
-  console.log("View playlist:", shared.playlist.playlist.id);
-};
-
-const sendPlaylist = async (shared: SharedPlaylist) => {
-  await openPlaylist(shared);
 
   // If only one platform is connected, send directly
   if (hasSinglePlatform.value) {
@@ -236,10 +181,5 @@ const sendPlaylist = async (shared: SharedPlaylist) => {
       params: { playlistId: shared.playlist.playlist.id },
     });
   }
-};
-
-const formatDate = (utcDateString: string): string => {
-  const localDate = utcToLocal(utcDateString);
-  return formatRelativeTime(localDate);
 };
 </script>

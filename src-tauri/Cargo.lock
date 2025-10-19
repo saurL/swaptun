@@ -5790,7 +5790,7 @@ dependencies = [
 [[package]]
 name = "swaptun-api"
 version = "0.1.0"
-source = "git+ssh://git@github.com/saurL/swaptun_backend.git?branch=main#fca96ded991719a4daa1ab8812e815a78f523341"
+source = "git+ssh://git@github.com/saurL/swaptun_backend.git?branch=main#6536d00ac35b864ec4e37c330efd37b876782bfc"
 dependencies = [
  "swaptun-services",
 ]
@@ -5798,7 +5798,7 @@ dependencies = [
 [[package]]
 name = "swaptun-backend"
 version = "0.1.0"
-source = "git+ssh://git@github.com/saurL/swaptun_backend.git?branch=main#fca96ded991719a4daa1ab8812e815a78f523341"
+source = "git+ssh://git@github.com/saurL/swaptun_backend.git?branch=main#6536d00ac35b864ec4e37c330efd37b876782bfc"
 dependencies = [
  "google-fcm1",
  "swaptun-api",
@@ -5807,7 +5807,7 @@ dependencies = [
 [[package]]
 name = "swaptun-models"
 version = "0.1.0"
-source = "git+ssh://git@github.com/saurL/swaptun_backend.git?branch=main#fca96ded991719a4daa1ab8812e815a78f523341"
+source = "git+ssh://git@github.com/saurL/swaptun_backend.git?branch=main#6536d00ac35b864ec4e37c330efd37b876782bfc"
 dependencies = [
  "sea-orm",
  "serde",
@@ -5817,7 +5817,7 @@ dependencies = [
 [[package]]
 name = "swaptun-services"
 version = "0.1.0"
-source = "git+ssh://git@github.com/saurL/swaptun_backend.git?branch=main#fca96ded991719a4daa1ab8812e815a78f523341"
+source = "git+ssh://git@github.com/saurL/swaptun_backend.git?branch=main#6536d00ac35b864ec4e37c330efd37b876782bfc"
 dependencies = [
  "apple-music-api",
  "chrono",

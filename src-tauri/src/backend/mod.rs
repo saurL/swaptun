@@ -8,6 +8,7 @@ pub mod user;
 pub mod youtube;
 
 pub use apple::*;
+pub use backend::BackendClient;
 pub use deezer::*;
 pub use notification::*;
 pub use playlist::*;

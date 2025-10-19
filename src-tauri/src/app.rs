@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use crate::backend::AppleService;
+use crate::backend::BackendClient;
 use crate::backend::DeezerClient;
 use crate::backend::NotificationService;
 use crate::backend::PlaylistService;
@@ -32,6 +33,7 @@ use tauri_plugin_musickit::AuthorizationResponse;
 use tauri_plugin_musickit::MusicKitExt;
 pub struct App {
     app_handle: AppHandle,
+    backend_client: BackendClient,
     spotify_client: SpotifyClient,
     _deezer_client: DeezerClient,
     user_service: UserService,
@@ -46,6 +48,7 @@ impl App {
     pub fn new(app_handle: AppHandle) -> Arc<Self> {
         let instance = Self {
             app_handle: app_handle.clone(),
+            backend_client: BackendClient::new(app_handle.clone()),
             spotify_client: SpotifyClient::new(app_handle.clone()),
             _deezer_client: DeezerClient::new(app_handle.clone()),
             user_service: UserService::new(app_handle.clone()),
@@ -60,6 +63,10 @@ impl App {
     }
     pub fn app_handle(&self) -> &AppHandle {
         &self.app_handle
+    }
+
+    pub fn backend_client(&self) -> &BackendClient {
+        &self.backend_client
     }
 
     pub async fn get_autorization_url_spotify(&self) -> AppResult<SpotifyUrlResponse> {
@@ -99,10 +106,40 @@ impl App {
         info!("deep link URLs: {:?}", urls);
         if let Some(url) = urls.first() {
             if url.path() == "/open/spotify" {
-                self.handle_spotify_auth(url).await
+                // Emit loading event before handling Spotify auth
+                let _ = self.app_handle.emit(
+                    "playlist_loading",
+                    serde_json::json!({
+                        "platform": "Spotify",
+                        "loading": true
+                    }),
+                );
+                self.handle_spotify_auth(url).await;
+                let _ = self.app_handle.emit(
+                    "playlist_loading",
+                    serde_json::json!({
+                        "platform": "Spotify",
+                        "loading": false
+                    }),
+                );
             }
             if url.path() == "/open/youtube" {
-                self.handle_youtube_auth(url).await
+                // Emit loading event before handling YouTube auth
+                let _ = self.app_handle.emit(
+                    "playlist_loading",
+                    serde_json::json!({
+                        "platform": "YoutubeMusic",
+                        "loading": true
+                    }),
+                );
+                self.handle_youtube_auth(url).await;
+                let _ = self.app_handle.emit(
+                    "playlist_loading",
+                    serde_json::json!({
+                        "platform": "YoutubeMusic",
+                        "loading": false
+                    }),
+                );
             }
             if url.path() == "/reset-password" {
                 let fullurl = format!("{}?{}", url.path(), url.query().unwrap_or(""));
@@ -139,6 +176,7 @@ impl App {
                 }
             };
             info!("importing playlist");
+
             match self.get_playlists_spotify().await {
                 Ok(playlists) => {
                     info!("playlist imported");
@@ -151,6 +189,15 @@ impl App {
                     error!("Error getting playlists: {}", e);
                 }
             }
+
+            // Emit loading complete event
+            let _ = self.app_handle.emit(
+                "playlist_loading",
+                serde_json::json!({
+                    "platform": "Spotify",
+                    "loading": false
+                }),
+            );
         }
     }
 
@@ -168,6 +215,20 @@ impl App {
             match self.set_youtube_token(code.to_string()).await {
                 Ok(status) => {
                     info!("YouTube token set successfully with status: {:?}", status);
+
+                    // Fetch YouTube playlists after successful authentication
+                    match self.get_playlists_youtube().await {
+                        Ok(playlists) => {
+                            info!("YouTube playlists retrieved successfully");
+                            match self.app_handle.emit("youtube_playlists", playlists) {
+                                Ok(_) => info!("youtube_playlists event emitted"),
+                                Err(e) => error!("Error emitting youtube_playlists event: {}", e),
+                            };
+                        }
+                        Err(e) => {
+                            error!("Error getting YouTube playlists: {}", e);
+                        }
+                    }
                 }
                 Err(e) => {
                     error!("Error setting YouTube token: {}", e);
@@ -327,6 +388,13 @@ impl App {
         self.playlist_service.get_playlist_musics(playlist_id).await
     }
 
+    pub async fn get_playlist_details(
+        &self,
+        playlist_id: i32,
+    ) -> AppResult<swaptun_backend::Playlist> {
+        self.playlist_service.get_playlist_details(playlist_id).await
+    }
+
     pub async fn synchronize_apple_playlists(&self) -> AppResult<StatusCode> {
         self.apple_service.synchronize_playlists().await
     }
@@ -341,6 +409,16 @@ impl App {
         match auth_response.clone().status {
             val if val == "authorized".to_string() => {
                 info!("Apple Music authorized");
+
+                // Emit loading event before getting user token
+                let _ = self.app_handle.emit(
+                    "playlist_loading",
+                    serde_json::json!({
+                        "platform": "AppleMusic",
+                        "loading": true
+                    }),
+                );
+
                 let get_user_token_response = self.app_handle.music_kit().get_user_token()?;
                 if let Some(token) = get_user_token_response.token {
                     info!("Apple Music user token: {}", token);
@@ -364,11 +442,49 @@ impl App {
                     }
                 } else {
                     error!("Apple Music user token is None");
+                    // Emit loading complete if token is None
+                    let _ = self.app_handle.emit(
+                        "playlist_loading",
+                        serde_json::json!({
+                            "platform": "AppleMusic",
+                            "loading": false
+                        }),
+                    );
                 }
             }
-            val if val == "notAuthorized".to_string() => error!("Apple Music not authorized"),
-            _ => error!("Apple Music authorization failed"),
+            val if val == "notAuthorized".to_string() => {
+                error!("Apple Music not authorized");
+                // Emit loading complete if not authorized
+                let _ = self.app_handle.emit(
+                    "playlist_loading",
+                    serde_json::json!({
+                        "platform": "AppleMusic",
+                        "loading": false
+                    }),
+                );
+            }
+            _ => {
+                error!("Apple Music authorization failed");
+                // Emit loading complete if authorization failed
+                let _ = self.app_handle.emit(
+                    "playlist_loading",
+                    serde_json::json!({
+                        "platform": "AppleMusic",
+                        "loading": false
+                    }),
+                );
+            }
         }
+
+        // Emit loading complete event at the end of the function
+        let _ = self.app_handle.emit(
+            "playlist_loading",
+            serde_json::json!({
+                "platform": "AppleMusic",
+                "loading": false
+            }),
+        );
+
         Ok(auth_response)
     }
 

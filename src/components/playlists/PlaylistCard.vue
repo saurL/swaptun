@@ -8,6 +8,35 @@
       @click="toggleMusics"
     >
       <div class="flex items-start justify-between gap-4">
+        <!-- Playlist Image -->
+        <div class="flex-shrink-0">
+          <div
+            class="w-16 h-16 rounded-lg overflow-hidden bg-background-secondary flex items-center justify-center"
+          >
+            <img
+              v-if="playlistImage"
+              :src="playlistImage"
+              :alt="playlist.playlist.name"
+              class="w-full h-full object-cover"
+            />
+            <svg
+              v-else
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-8 w-8 text-text-secondary"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"
+              />
+            </svg>
+          </div>
+        </div>
+
         <div class="flex-1 min-w-0">
           <h3 class="text-lg font-semibold text-text-primary truncate mb-2">
             {{ playlist.playlist.name }}
@@ -81,26 +110,61 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, onMounted } from "vue";
 import Card from "@/components/common/Card.vue";
 import type Playlist from "@/models/playlist";
+import { useImageCacheStore } from "@/store/imageCache";
 
 interface Props {
   playlist: Playlist;
-  expandedPlaylistId: string | null;
+  expandedPlaylistId: number | null;
 }
 
 const props = defineProps<Props>();
 
 const emit = defineEmits<{
   share: [playlist: Playlist];
-  expand: [playlistId: string | null];
+  expand: [playlistId: number | null];
 }>();
+
+const imageCacheStore = useImageCacheStore();
 
 const isExpanded = ref(false);
 
 // Read musics directly from playlist (already loaded from backend)
 const musics = computed(() => props.playlist.musics || []);
+
+// Make playlistImage reactive to cache changes using the getter
+const playlistImage = computed(() => {
+  const imageUrl = props.playlist.playlist.image_url;
+  return imageCacheStore.getCachedImageSync(imageUrl);
+});
+
+// Trigger image download on mount
+onMounted(() => {
+  const imageUrl = props.playlist.playlist.image_url;
+  if (imageUrl && !imageCacheStore.isCached(imageUrl)) {
+    console.log(`[PlaylistCard] Requesting image for ${props.playlist.playlist.name}: ${imageUrl}`);
+    imageCacheStore.getCachedImage(imageUrl).then(result => {
+      if (result) {
+        console.log(`[PlaylistCard] Image loaded successfully for ${props.playlist.playlist.name}`);
+      } else {
+        console.warn(`[PlaylistCard] Failed to load image for ${props.playlist.playlist.name}`);
+      }
+    });
+  }
+});
+
+// Watch for changes in image_url
+watch(
+  () => props.playlist.playlist.image_url,
+  (newUrl, oldUrl) => {
+    if (newUrl !== oldUrl && newUrl && !imageCacheStore.isCached(newUrl)) {
+      console.log(`[PlaylistCard] Image URL changed for ${props.playlist.playlist.name}: ${oldUrl} -> ${newUrl}`);
+      imageCacheStore.getCachedImage(newUrl);
+    }
+  }
+);
 
 // Watch for external changes to expanded state
 watch(

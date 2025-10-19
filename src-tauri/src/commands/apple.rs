@@ -2,6 +2,7 @@ use crate::App;
 use log::error;
 use std::sync::Arc;
 use swaptun_backend::GetPlaylistResponse;
+use tauri::Emitter;
 use tauri::{command, State};
 use tauri_plugin_musickit::AuthorizationResponse;
 #[command]
@@ -21,13 +22,33 @@ pub async fn connect_apple_music(
 pub async fn get_apple_music_playlists(
     app: State<'_, Arc<App>>,
 ) -> Result<GetPlaylistResponse, String> {
-    match app.get_apple_music_playlists().await {
+    // Emit loading event before fetching
+    let _ = app.app_handle().emit(
+        "playlist_loading",
+        serde_json::json!({
+            "platform": "AppleMusic",
+            "loading": true
+        }),
+    );
+
+    let result = match app.get_apple_music_playlists().await {
         Ok(playlists) => Ok(playlists),
         Err(e) => {
             error!("Failed to get Apple Music playlists: {}", e);
             Err(e.to_string())
         }
-    }
+    };
+
+    // Emit loading complete event
+    let _ = app.app_handle().emit(
+        "playlist_loading",
+        serde_json::json!({
+            "platform": "AppleMusic",
+            "loading": false
+        }),
+    );
+
+    result
 }
 
 #[command]
